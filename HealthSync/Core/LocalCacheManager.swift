@@ -4,6 +4,7 @@ import HealthSyncModels
 
 /// 负责数据序列化、文件写入、缓存管理
 /// 确保文件在锁屏状态下可访问 (FileProtectionType.completeUntilFirstUserAuthentication)
+@available(iOS 13.0, macOS 10.15, watchOS 6.0, *)
 public final class LocalCacheManager: @unchecked Sendable {
     public static let shared = LocalCacheManager()
 
@@ -64,7 +65,11 @@ public final class LocalCacheManager: @unchecked Sendable {
                     let jsonData = try encoder.encode(data)
 
                     // Critical: Write with FileProtection
-                    try jsonData.write(to: fileURL, options: .completeUntilFirstUserAuthentication)
+                    try jsonData.write(to: fileURL, options: [.atomic])
+                    // Set file protection after writing
+                    try self.fileManager.setAttributes([
+                        .protectionKey: FileProtectionType.completeUntilFirstUserAuthentication
+                    ], ofItemAtPath: fileURL.path)
 
                     Logger.sync.info("Cached data to \(filename) (\(jsonData.count) bytes)")
                     continuation.resume(returning: fileURL)

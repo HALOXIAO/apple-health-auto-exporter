@@ -66,6 +66,7 @@ struct ContentView: View {
 
                     switch error.action {
                     case .openSettings:
+                        #if os(iOS)
                         Button("打开设置") {
                             if let url = URL(string: UIApplication.openSettingsURLString) {
                                 UIApplication.shared.open(url)
@@ -73,6 +74,7 @@ struct ContentView: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        #endif
 
                     case .retry:
                         Button("重试") {
@@ -88,7 +90,11 @@ struct ContentView: View {
                     }
                 }
                 .padding()
+                #if os(iOS)
                 .background(Color(UIColor.secondarySystemBackground))
+                #elseif os(macOS)
+                .background(Color(NSColor.controlBackgroundColor))
+                #endif
                 .cornerRadius(12)
                 .padding(.top)
             }

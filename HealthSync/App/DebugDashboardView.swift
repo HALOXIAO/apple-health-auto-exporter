@@ -1,4 +1,6 @@
 import SwiftUI
+import HealthSyncCore
+import HealthSyncUtilities
 
 struct DebugDashboardView: View {
     @State private var logs: String = "Loading logs..."
@@ -54,7 +56,11 @@ struct DebugDashboardView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
                 }
+                #if os(iOS)
                 .background(Color(UIColor.secondarySystemBackground))
+                #elseif os(macOS)
+                .background(Color(NSColor.controlBackgroundColor))
+                #endif
                 .cornerRadius(8)
                 .padding()
             }

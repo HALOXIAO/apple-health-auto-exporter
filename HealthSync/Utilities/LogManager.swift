@@ -2,6 +2,7 @@ import Foundation
 import os
 
 /// 管理日志文件的写入与读取
+@available(iOS 13.0, macOS 10.15, watchOS 6.0, *)
 public actor LogManager {
     public static let shared = LogManager()
 
@@ -16,8 +17,10 @@ public actor LogManager {
         self.dateFormatter = DateFormatter()
         self.dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
 
-        // 如果文件过大(>5MB)，重置文件
-        checkFileSize()
+        // 如果文件过大(>5MB)，异步重置文件
+        Task {
+            await self.checkFileSize()
+        }
     }
 
     private func checkFileSize() {

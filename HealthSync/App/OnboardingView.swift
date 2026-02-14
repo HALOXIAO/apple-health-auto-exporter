@@ -1,4 +1,5 @@
 import SwiftUI
+import HealthSyncCore
 
 struct OnboardingView: View {
     @EnvironmentObject var coordinator: HealthSyncCoordinator
@@ -114,8 +115,10 @@ struct OnboardingView: View {
             }
             .tag(2)
         }
+        #if os(iOS)
         .tabViewStyle(.page(indexDisplayMode: .always))
         .indexViewStyle(.page(backgroundDisplayMode: .always))
+        #endif
     }
 }
 

@@ -1,8 +1,10 @@
 import Foundation
+import HealthSyncConfig
 import HealthSyncUtilities
 
 /// 托管后台 URLSession 上传任务
 /// 处理文件上传队列与网络回调
+@available(iOS 13.0, macOS 10.15, watchOS 6.0, *)
 public final class BackgroundSessionManager: NSObject {
     public static let shared = BackgroundSessionManager()
 

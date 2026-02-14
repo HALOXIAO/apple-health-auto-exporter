@@ -6,7 +6,8 @@ import PackageDescription
 let package = Package(
     name: "HealthSync",
     platforms: [
-        .iOS(.v17) // HealthKit modern features often require recent iOS versions
+        .iOS(.v17),
+        .macOS(.v14) // For development/testing on macOS
     ],
     products: [
         .executable(

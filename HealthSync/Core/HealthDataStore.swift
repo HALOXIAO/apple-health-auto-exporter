@@ -1,7 +1,9 @@
 import Foundation
 import HealthKit
+import HealthSyncUtilities
 
 /// 抽象 HealthKit 操作的协议，方便 Mock 和测试
+@available(iOS 13.0, macOS 13.0, watchOS 6.0, *)
 public protocol HealthDataStoreProtocol {
     func requestAuthorization(toShare typesToShare: Set<HKSampleType>?, read typesToRead: Set<HKObjectType>?) async throws
     func execute(_ query: HKQuery)
@@ -9,13 +11,14 @@ public protocol HealthDataStoreProtocol {
 }
 
 /// 真实的 HealthKit 实现
+@available(iOS 13.0, macOS 13.0, watchOS 6.0, *)
 public class HealthKitStore: HealthDataStoreProtocol {
     private let store = HKHealthStore()
 
     public init() {}
 
     public func requestAuthorization(toShare typesToShare: Set<HKSampleType>?, read typesToRead: Set<HKObjectType>?) async throws {
-        try await store.requestAuthorization(toShare: typesToShare, read: typesToRead)
+        try await store.requestAuthorization(toShare: typesToShare ?? [], read: typesToRead ?? [])
     }
 
     public func execute(_ query: HKQuery) {
@@ -28,6 +31,7 @@ public class HealthKitStore: HealthDataStoreProtocol {
 }
 
 /// 模拟数据的 Mock 实现 (God Mode)
+@available(iOS 13.0, macOS 13.0, watchOS 6.0, *)
 public class MockHealthStore: HealthDataStoreProtocol {
     public init() {}
 

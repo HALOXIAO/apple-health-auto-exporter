@@ -1,5 +1,8 @@
 import HealthKit
 
+/// HealthKit 数据类型配置
+/// 注意：HealthKit 在 macOS 13.0+ 才可用，此模块主要用于 iOS/watchOS 平台
+@available(iOS 13.0, macOS 13.0, watchOS 6.0, *)
 public enum HealthDataTypes {
 
     /// The set of HealthKit types the app observes and syncs.

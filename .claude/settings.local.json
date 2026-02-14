@@ -8,7 +8,8 @@
       "mcp__spec-workflow-mcp__specs-workflow",
       "Bash(xcrun simctl list:*)",
       "Bash(./scripts/pre-commit.sh:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
     ]
   }
 }

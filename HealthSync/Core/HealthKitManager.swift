@@ -1,5 +1,7 @@
 import Foundation
 import HealthKit
+import HealthSyncConfig
+import HealthSyncUtilities
 
 public enum HealthAuthorizationStatus {
     case notDetermined
@@ -12,8 +14,9 @@ public enum HealthAuthorizationStatus {
 
 /// 负责 HealthKit 权限、Observer 注册、AnchoredQuery 查询
 /// 封装所有与 HealthKit 交互的逻辑
-final class HealthKitManager {
-    static let shared = HealthKitManager()
+@available(iOS 13.0, macOS 13.0, watchOS 6.0, *)
+final class HealthKitManager: Sendable {
+    nonisolated(unsafe) static let shared = HealthKitManager()
 
     private let healthStore = HKHealthStore()
 
@@ -67,7 +70,7 @@ final class HealthKitManager {
     /// 注册后台观察查询 (HKObserverQuery)
     /// 允许 App 在数据变更时被唤醒
     /// - Parameter onUpdate: 当检测到数据变化时的回调，参数为变更的类型
-    func startObserving(onUpdate: @escaping (HKSampleType) -> Void) async {
+    func startObserving(onUpdate: @escaping @Sendable (HKSampleType) -> Void) async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
 
         for type in HealthDataTypes.observedTypes {

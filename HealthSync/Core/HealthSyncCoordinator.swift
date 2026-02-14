@@ -1,9 +1,13 @@
 import Foundation
 import HealthKit
 import SwiftUI
+import HealthSyncConfig
+import HealthSyncModels
+import HealthSyncUtilities
 
 /// 全局协调器，负责串联 HealthKitManager, LocalCacheManager 和 BackgroundSessionManager
 /// 遵循单例模式
+@available(iOS 13.0, macOS 13.0, watchOS 6.0, *)
 @MainActor
 public final class HealthSyncCoordinator: ObservableObject {
     public static let shared = HealthSyncCoordinator()

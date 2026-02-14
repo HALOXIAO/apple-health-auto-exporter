@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 
+@available(iOS 13.0, macOS 13.0, watchOS 6.0, *)
 public enum HealthSyncError: Error, LocalizedError {
     case healthDataUnavailable
     case permissionDenied(HKSampleType?)
