@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(chmod:*)",
+      "Bash(./scripts/install-hooks.sh)",
+      "Bash(xcodebuild:*)",
+      "Bash(swift:*)",
+      "mcp__spec-workflow-mcp__specs-workflow",
+      "Bash(xcrun simctl list:*)",
+      "Bash(./scripts/pre-commit.sh:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}

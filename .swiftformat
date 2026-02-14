@@ -1,0 +1,9 @@
+--swiftversion 5.0
+--indent 4
+--allman false
+--header strip
+--linebreaks lf
+--commas always
+--semicolons never
+--trimwhitespace always
+--rules indent,linebreaks,redundantSelf,unusedArguments
