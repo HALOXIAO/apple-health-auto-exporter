@@ -5,32 +5,65 @@ import HealthSyncConfig
 import HealthSyncModels
 import HealthSyncUtilities
 
+// MARK: - Coordinator Protocol
+
+/// 协调器协议
+/// 用于依赖注入和测试
+@available(iOS 13.0, macOS 13.0, watchOS 6.0, *)
+@MainActor
+public protocol HealthSyncCoordinating: ObservableObject {
+    var authStatus: HealthAuthorizationStatus { get }
+    var isSyncing: Bool { get }
+    var lastSyncDate: Date? { get }
+    var lastSyncError: Error? { get }
+    var syncStatistics: SyncStatistics { get }
+
+    func start() async
+    func requestPermissions() async
+    func startSync() async
+    func handleBackgroundTask() async
+    func updateAuthStatus()
+}
+
+// MARK: - Coordinator Implementation
+
 /// 全局协调器，负责串联 HealthKitManager, LocalCacheManager 和 BackgroundSessionManager
 /// 遵循单例模式
 @available(iOS 13.0, macOS 13.0, watchOS 6.0, *)
 @MainActor
-public final class HealthSyncCoordinator: ObservableObject {
+public final class HealthSyncCoordinator: HealthSyncCoordinating, ObservableObject {
     public static let shared = HealthSyncCoordinator()
 
-    // 状态管理
+    // MARK: - Published State
+
     @Published public var authStatus: HealthAuthorizationStatus = .notDetermined
     @Published public var isSyncing: Bool = false
     @Published public var lastSyncDate: Date?
     @Published public var lastSyncError: Error?
+    @Published public var syncStatistics: SyncStatistics = .empty
 
-    // 核心管理器依赖
+    // MARK: - Dependencies
+
     private let healthKitManager: HealthKitManager
     private let localCacheManager: LocalCacheManager
     private let backgroundSessionManager: BackgroundSessionManager
+    private let anchorStore: AnchorStore
 
-    // 锚点存储 Key
-    private let anchorStoreKey = "HealthSync.AnchorStore"
+    // MARK: - Initialization
 
-    private init() {
-        self.healthKitManager = HealthKitManager.shared
-        self.localCacheManager = LocalCacheManager.shared
-        self.backgroundSessionManager = BackgroundSessionManager.shared
+    private init(
+        healthKitManager: HealthKitManager = .shared,
+        localCacheManager: LocalCacheManager = .shared,
+        backgroundSessionManager: BackgroundSessionManager = .shared,
+        anchorStore: AnchorStore = .shared
+    ) {
+        self.healthKitManager = healthKitManager
+        self.localCacheManager = localCacheManager
+        self.backgroundSessionManager = backgroundSessionManager
+        self.anchorStore = anchorStore
     }
+
+    // MARK: - Public Methods
 
     /// 启动协调器，初始化各模块
     public func start() async {
@@ -46,6 +79,9 @@ public final class HealthSyncCoordinator: ObservableObject {
 
         // 3. 处理积压的上传任务
         await processPendingUploads()
+
+        // 4. 更新统计信息
+        await updateStatistics()
     }
 
     /// 更新授权状态
@@ -88,7 +124,7 @@ public final class HealthSyncCoordinator: ObservableObject {
 
             // 2. 遍历查询增量数据
             for type in types {
-                let anchor = loadAnchor(for: type)
+                let anchor = anchorStore.loadAnchor(for: type)
                 let (samples, newAnchor) = try await healthKitManager.fetchNewData(for: type, anchor: anchor)
 
                 if !samples.isEmpty {
@@ -117,20 +153,25 @@ public final class HealthSyncCoordinator: ObservableObject {
             guard !records.isEmpty else {
                 Logger.sync.info("No valid records after mapping.")
                 // 保存锚点，因为我们已经处理了这些样本（虽然它们不符合我们的记录格式）
-                saveAnchors(newAnchors)
+                anchorStore.saveAnchors(newAnchors)
                 isSyncing = false
                 return
             }
 
-            let payload = SyncPayload(timestamp: syncTimestamp, records: records)
+            // 4. 创建同步载荷（使用新的设备信息模型）
+            let payload = SyncPayload(
+                timestamp: syncTimestamp,
+                device: DeviceInfo.current,
+                records: records
+            )
 
-            // 4. 写入本地缓存
+            // 5. 写入本地缓存
             try await localCacheManager.cacheData(payload)
 
-            // 5. 保存新的锚点 (仅在成功缓存后保存)
-            saveAnchors(newAnchors)
+            // 6. 保存新的锚点 (仅在成功缓存后保存)
+            anchorStore.saveAnchors(newAnchors)
 
-            // 6. 触发上传（处理所有积压文件）
+            // 7. 触发上传（处理所有积压文件）
             await processPendingUploads()
 
             lastSyncDate = Date()
@@ -147,7 +188,18 @@ public final class HealthSyncCoordinator: ObservableObject {
         }
 
         isSyncing = false
+
+        // 更新统计信息
+        await updateStatistics()
     }
+
+    /// 处理后台任务触发
+    public func handleBackgroundTask() async {
+        Logger.app.info("Handling background task...")
+        await startSync()
+    }
+
+    // MARK: - Private Methods
 
     /// 启动后台监听
     private func startBackgroundObservation() async {
@@ -165,14 +217,6 @@ public final class HealthSyncCoordinator: ObservableObject {
             await startSync()
         }
     }
-
-    /// 处理后台任务触发
-    public func handleBackgroundTask() async {
-        Logger.app.info("Handling background task...")
-        await startSync()
-    }
-
-    // MARK: - Internal Helpers
 
     /// 处理积压的上传文件
     private func processPendingUploads() async {
@@ -203,7 +247,8 @@ public final class HealthSyncCoordinator: ObservableObject {
                     value: quantitySample.quantity.doubleValue(for: unit),
                     unit: unit.unitString,
                     date: quantitySample.endDate,
-                    sourceBundleId: quantitySample.sourceRevision.source.bundleIdentifier
+                    sourceBundleId: quantitySample.sourceRevision.source.bundleIdentifier,
+                    metadata: extractMetadata(from: quantitySample)
                 )
             }
 
@@ -213,22 +258,28 @@ public final class HealthSyncCoordinator: ObservableObject {
         }
     }
 
-    // MARK: - Anchor Management
-
-    private func loadAnchor(for type: HKSampleType) -> HKQueryAnchor? {
-        guard let data = UserDefaults.standard.data(forKey: anchorKey(for: type)) else { return nil }
-        return try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
-    }
-
-    private func saveAnchors(_ anchors: [HKObjectType: HKQueryAnchor]) {
-        for (type, anchor) in anchors {
-            if let data = try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true) {
-                UserDefaults.standard.set(data, forKey: anchorKey(for: type))
-            }
+    /// 提取样本元数据
+    private func extractMetadata(from sample: HKSample) -> [String: String]? {
+        guard let metadata = sample.metadata, !metadata.isEmpty else {
+            return nil
         }
+
+        var result: [String: String] = [:]
+        for (key, value) in metadata {
+            result[key] = String(describing: value)
+        }
+        return result.isEmpty ? nil : result
     }
 
-    private func anchorKey(for type: HKObjectType) -> String {
-        return "\(anchorStoreKey).\(type.identifier)"
+    /// 更新同步统计信息
+    private func updateStatistics() async {
+        let pendingFiles = await localCacheManager.getPendingFiles()
+
+        syncStatistics = SyncStatistics(
+            lastSyncDate: lastSyncDate,
+            pendingUploadCount: pendingFiles.count,
+            totalRecordsSynced: syncStatistics.totalRecordsSynced,
+            lastError: lastSyncError?.localizedDescription
+        )
     }
 }
